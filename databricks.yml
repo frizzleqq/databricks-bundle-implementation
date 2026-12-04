@@ -51,7 +51,8 @@ experimental:
 
 workspace:
   # Always deploy into the deployer's home folder (one folder per target).
-  # The runner (service principal) gets CAN_RUN on it via `permissions` below.
+  # test/prod are deployed by CI as the runner service principal, which owns
+  # its home folder. When a person deploys (dev), the runner gets CAN_RUN.
   root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
   file_path: ${workspace.root_path}/
   artifact_path: ${workspace.root_path}/.artifacts
@@ -65,9 +66,6 @@ permissions:
     group_name: group_etl 
   - level: CAN_VIEW
     group_name: group_reader
-  # The runner needs access to the deployed files (wheel, dbt project, ...).
-  - level: CAN_RUN
-    service_principal_name: ${var.service_principal_id}
 
 targets:
   dev:
@@ -87,6 +85,12 @@ targets:
           service_principal: "sp_etl_dev"
     workspace:
       host: https://dbc-ea4bb8e5-6935.cloud.databricks.com
+    permissions:
+      # The runner needs access to the deployed files (wheel, dbt project, ...).
+      # Only granted where deployer != runner: granting the deployer anything
+      # besides IS_OWNER on jobs fails with "The job must have exactly one owner".
+      - level: CAN_RUN
+        service_principal_name: ${var.service_principal_id}
 
   test:
     mode: production
